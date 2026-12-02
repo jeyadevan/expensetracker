@@ -1,0 +1,680 @@
+@import "tailwindcss";
+
+/*
+ * Paisa design system — dealt by taste-skill 2.5.1 (start.mjs deal --page software):
+ *   palette cool-white-slate (off-white ground, slate ink, deep teal action: a calm ledger, money as
+ *   something checked rather than celebrated) · type IBM Plex Sans + Plex Mono · radius sharp
+ *   (fintech) · buttons "arrow" (solid primary, secondary as an underlined text link).
+ * Hover, press, focus and field numbers are ported from the kit's assets/motion/motion.css (motion.md).
+ * The interface stays ~95% neutral; colour comes from state (good / warn / bad) and the data.
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-bg: var(--bg);
+  --color-surface: var(--card);
+  --color-surface-2: var(--inset);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--action-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --font-sans: var(--font-text-face), system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, monospace;
+  --radius-card: var(--r-lg);
+  /* nothing under 13px (system.md): Tailwind's xs becomes 13, sm 15 for dense rows */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+}
+
+:root {
+  /* dealt palette */
+  --p-bg: #f7f9fa;
+  --p-surface: #ecf0f2;
+  --p-ink: #1f3038;
+  --p-muted: #5d6b72;
+  --p-action: #0d7480;
+  --p-action-ink: #ffffff;
+
+  --bg: var(--p-surface); /* the app ground: the palette's surface, so cards (the palette ground) sit on it */
+  --card: var(--p-bg);
+  --inset: color-mix(in oklab, var(--p-ink) 5%, var(--p-bg));
+  --ink: var(--p-ink);
+  --muted: var(--p-muted);
+  --action: var(--p-action);
+  --action-ink: var(--p-action-ink);
+  --accent: var(--p-action);
+  --accent-soft: color-mix(in oklab, var(--p-action) 10%, var(--p-bg));
+  --line: color-mix(in oklab, var(--ink) 12%, transparent);
+  --line-strong: color-mix(in oklab, var(--ink) 22%, transparent);
+
+  /* state — reserved, never reused as a series colour; always shipped with a word or icon */
+  --good: #1d7a46;
+  --good-soft: #e3f1e8;
+  --warn: #9a5a07;
+  --warn-soft: #f8eedb;
+  --bad: #b3261e;
+  --bad-soft: #f9e5e3;
+
+  /* chart palette (dataviz skill, validated: npx validate_palette) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --series-6: #008a17;
+  --series-7: #0a6ea8;
+  --series-8: #ec4647;
+  --div-up: #d9482b;
+  --div-down: #257de0;
+
+  /* radius: sharp */
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-btn: 4px;
+  --btn-h: 44px;
+
+  /* motion (motion.md tokens) */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --m-in: 150ms;
+  --m-out: 120ms;
+  --m-press: 90ms;
+  --m-panel: 200ms;
+  --m-slide: 240ms;
+  --m-ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --m-ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-lift: -2px;
+  /* Emil: a strong ease-out for anything answering a tap */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --display-tracking: -0.025em;
+  --display-tracking-xl: -0.035em;
+  color-scheme: light;
+}
+
+/* evening grade: the dealt inverse tokens */
+.dark {
+  --p-bg: #1f3038;
+  --p-surface: #172429;
+  --p-ink: #f2f5f6;
+  --p-muted: #9ea7ab;
+  --p-action: #f7f9fa;
+  --p-action-ink: #1f3038;
+  --accent: #6cc3cc; /* marks and state in the dark grade; buttons take the inverse action */
+  --accent-soft: color-mix(in oklab, #6cc3cc 14%, var(--p-bg));
+  --inset: color-mix(in oklab, var(--p-ink) 7%, var(--p-bg));
+  --good: #5cc98a;
+  --good-soft: #163a28;
+  --warn: #f0b35a;
+  --warn-soft: #3b2c12;
+  --bad: #ff8a80;
+  --bad-soft: #3f1a19;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --series-6: #0aac23;
+  --series-7: #3d9fd6;
+  --series-8: #eb6263;
+  --div-up: #ec6a4e;
+  --div-down: #338ced;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--action) 22%, var(--card));
+  color: var(--ink);
+}
+html {
+  caret-color: var(--action);
+  accent-color: var(--action);
+  scrollbar-color: color-mix(in oklab, var(--ink) 26%, transparent) transparent;
+  scroll-padding-top: 72px;
+}
+
+body {
+  font-family: var(--font-text-face), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  font-feature-settings: "tnum" 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 500;
+  letter-spacing: var(--display-tracking);
+  text-wrap: balance;
+}
+
+/* figures: tabular, never breaking from their unit */
+.num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.figure {
+  font-weight: 500;
+  letter-spacing: var(--display-tracking-xl);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+/* 44px minimum touch targets (SPEC §11) */
+.tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* focus: a 2px ring in the action colour, 2px off the control, no transition */
+:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Components live in a layer so Tailwind utilities (md:hidden, w-full, pr-8…) can override them. */
+@layer components {
+  /* ------------------------------------------------------------------ buttons (system.css + motion.css) */
+  .btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: var(--btn-h);
+    padding: 0 24px;
+    border-radius: var(--r-btn);
+    border: 1px solid transparent;
+    font: 500 16px/1 var(--font-text-face), system-ui, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--m-out) var(--ease),
+      color var(--m-out) var(--ease),
+      border-color var(--m-out) var(--ease),
+      text-decoration-color var(--m-out) var(--ease),
+      transform var(--m-press) var(--ease);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .btn--primary {
+    background: var(--action);
+    color: var(--action-ink);
+  }
+  .btn--primary:not(:disabled):hover {
+    background: color-mix(in oklab, var(--action) 84%, var(--card));
+  }
+  /* "arrow" look: the secondary is an underlined text link at the button's height — one button look */
+  .btn--secondary {
+    background: none;
+    color: var(--ink);
+    padding-inline: 8px;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+    text-decoration-color: var(--line-strong);
+  }
+  .btn--secondary:not(:disabled):hover {
+    text-decoration-color: currentColor;
+  }
+  .btn--danger {
+    color: var(--bad);
+  }
+  /* the dealt arrow glyph, only on a button that takes you somewhere (data-go) */
+  .btn[data-go]::after {
+    content: "";
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin-right: -2px;
+    background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6h8.5M6.5 2.5 10 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6h8.5M6.5 2.5 10 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: transform var(--m-out) var(--ease);
+  }
+  .btn:not(:disabled):active {
+    transform: translateY(1px) scale(0.985);
+    transition-duration: var(--m-press);
+  }
+  .btn--secondary:not(:disabled):active {
+    transform: scale(0.985);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .btn--primary:not(:disabled):hover {
+      transform: translateY(-1px);
+      transition-duration: var(--m-in);
+    }
+    .btn[data-go]:hover::after {
+      transform: translateX(3px);
+      transition-duration: var(--m-in);
+    }
+  }
+
+  /* ------------------------------------------------------------------ links: an underline that draws */
+  .link {
+    color: inherit;
+    text-decoration: none;
+    background-image: linear-gradient(currentColor, currentColor), linear-gradient(var(--line-strong), var(--line-strong));
+    background-repeat: no-repeat;
+    background-size: 0% 1px, 100% 1px;
+    background-position: 0 100%, 0 100%;
+    padding-bottom: 1px;
+    transition: background-size var(--m-out) var(--ease), color var(--m-out) var(--ease);
+  }
+  .link:is(:hover, :focus-visible) {
+    background-size: 100% 1px, 100% 1px;
+    transition-duration: var(--m-in);
+  }
+
+  /* ------------------------------------------------------------------ cards: a linked card lifts 2px */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+  }
+  a.card,
+  .card--link {
+    display: block;
+    transition:
+      transform var(--m-out) var(--ease),
+      border-color var(--m-out) var(--ease),
+      box-shadow var(--m-out) var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.card:hover,
+    .card--link:hover {
+      transform: translateY(var(--m-lift));
+      border-color: color-mix(in oklab, var(--ink) 24%, transparent);
+      box-shadow:
+        0 1px 2px rgb(0 0 0 / 0.05),
+        0 14px 32px -18px rgb(15 30 36 / 0.28);
+      transition-duration: 180ms;
+    }
+  }
+
+  /* rows in a list that link somewhere: the row tints, nothing moves */
+  .row-link {
+    transition: background-color var(--m-out) var(--ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .row-link:hover {
+      background: var(--inset);
+      transition-duration: var(--m-in);
+    }
+  }
+
+  /* ------------------------------------------------------------------ fields */
+  .field {
+    min-height: 44px;
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    background: var(--card);
+    color: var(--ink);
+    padding: 0 12px;
+    font-size: 16px;
+    transition:
+      border-color var(--m-out) var(--ease),
+      box-shadow var(--m-out) var(--ease);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:hover {
+    border-color: color-mix(in oklab, var(--ink) 48%, transparent);
+  }
+  .field:focus,
+  .field:focus-within {
+    outline: none;
+    border-color: var(--action);
+    box-shadow:
+      0 0 0 1px var(--action),
+      0 0 0 4px color-mix(in oklab, var(--action) 20%, transparent);
+    transition-duration: 0s;
+  }
+  /* a bare input inside a .field: the wrapper draws the one focus ring */
+  .field-bare:focus-visible {
+    outline: none;
+  }
+  .field-bare::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .field-bare {
+    outline: none;
+    background: transparent;
+    border: 0;
+    min-height: 42px;
+    width: 100%;
+    font-size: 16px;
+    color: inherit;
+  }
+
+  /* chips (category picker, segmented): a quiet control, one look */
+  .chip {
+    min-height: 40px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-sm);
+    padding: 0 12px;
+    font-size: 15px;
+    background: var(--card);
+    color: var(--ink);
+    transition:
+      background-color var(--m-out) var(--ease),
+      border-color var(--m-out) var(--ease),
+      color var(--m-out) var(--ease),
+      transform var(--m-press) var(--ease);
+  }
+  .chip:hover {
+    border-color: color-mix(in oklab, var(--ink) 48%, transparent);
+  }
+  .chip:active {
+    transform: scale(0.985);
+  }
+  .chip[aria-checked="true"],
+  .chip[aria-pressed="true"] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--card);
+  }
+
+  /* category tile in Add expense: big target, icon over name */
+  .tile {
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-md);
+    color: var(--ink);
+    transition:
+      border-color var(--m-out) var(--ease),
+      background-color var(--m-out) var(--ease),
+      transform 160ms var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tile:hover {
+      border-color: color-mix(in oklab, var(--ink) 48%, transparent);
+      background: color-mix(in oklab, var(--ink) 3%, var(--card));
+    }
+  }
+  /* anything you tap answers it: a slight press, released fast */
+  .press {
+    transition: transform 160ms var(--ease-out);
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+
+  /* keypad keys */
+  .key {
+    background: var(--inset);
+    border-radius: var(--r-md);
+    transition:
+      background-color var(--m-out) var(--ease),
+      transform var(--m-press) var(--ease);
+  }
+  .key:hover {
+    background: color-mix(in oklab, var(--ink) 10%, var(--card));
+  }
+  .key:active {
+    transform: scale(0.97);
+    transition-duration: var(--m-press);
+  }
+
+  /* segmented control: one indicator travels by transform (motion.md, tabs) */
+  .seg {
+    position: relative;
+    isolation: isolate;
+  }
+  .seg__ind {
+    position: absolute;
+    z-index: -1;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    border-radius: calc(var(--r-sm) - 1px);
+    background: var(--ink);
+    transition: transform var(--m-slide) var(--m-ease-io);
+  }
+}
+
+/* ------------------------------------------------------------------ entrances (once a visit) */
+@media (prefers-reduced-motion: no-preference) {
+  .enter {
+    animation: enter-up 520ms var(--m-ease-enter) both;
+  }
+  .enter-2 {
+    animation: enter-up 520ms var(--m-ease-enter) 60ms both;
+  }
+  .enter-3 {
+    animation: enter-up 520ms var(--m-ease-enter) 120ms both;
+  }
+  .sheet-in {
+    animation: sheet-in var(--m-panel) var(--ease);
+  }
+  .fade-in {
+    animation: fade-in 160ms var(--ease);
+  }
+}
+@keyframes enter-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ skeletons */
+.skel {
+  position: relative;
+  overflow: hidden;
+  background: var(--inset);
+  isolation: isolate;
+}
+/* a skeleton waits 120ms before it shows: a fast load never flashes grey */
+.skel-wrap {
+  animation: fade-in 200ms ease 120ms both;
+}
+.skel-wrap--now,
+.skel-wrap--now .skel-wrap {
+  animation: fade-in 120ms ease both;
+}
+
+/* ------------------------------------------------------------------ navigation: top progress bar */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 3px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress {
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* constant motion → linear; transform only, so it stays on the compositor */
+  .skel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--card) 65%, transparent), transparent);
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+/* stale data shown while the next month loads: dimmed, so it never reads as the new month */
+.is-refreshing {
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+
+/* ------------------------------------------------------------------ add expense: step change + saved tick */
+@media (prefers-reduced-motion: no-preference) {
+  /* steps change often (several times a day): short and quiet, never in the way */
+  .step-in {
+    animation: step-in 180ms var(--ease-out);
+  }
+  .done-mark__ring {
+    animation: done-ring 260ms var(--ease-out) both;
+  }
+  .done-mark__tick {
+    stroke-dasharray: 44;
+    animation: done-tick 320ms var(--ease-out) 120ms both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .step-in {
+    animation: fade-in 120ms ease;
+  }
+}
+.done-mark__ring {
+  fill: var(--good-soft);
+  stroke: var(--good);
+  stroke-width: 2;
+  transform-origin: 36px 36px;
+}
+.done-mark__tick {
+  fill: none;
+  stroke: var(--good);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes done-ring {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@keyframes done-tick {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ guide: where you landed */
+.guide-section > h2 {
+  border-radius: var(--r-sm);
+  margin-inline: -8px;
+  padding-inline: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide-section.is-arrived > h2 {
+    animation: arrived 1.8s var(--m-ease-enter);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-section.is-arrived > h2 {
+    background: color-mix(in oklab, var(--action) 14%, transparent);
+  }
+}
+@keyframes arrived {
+  0%,
+  30% {
+    background: color-mix(in oklab, var(--action) 16%, transparent);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+/* ------------------------------------------------------------------ reduced motion: colours still change, nothing travels */
+@media (prefers-reduced-motion: reduce) {
+  .btn:is(:hover, :active),
+  .btn[data-go]:hover::after,
+  a.card:hover,
+  .card--link:hover,
+  .chip:active,
+  .key:active {
+    transform: none !important;
+  }
+  .seg__ind {
+    transition: none;
+  }
+  .link {
+    transition-property: color;
+  }
+  .btn--primary:active {
+    background: color-mix(in oklab, var(--action) 74%, var(--card));
+  }
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
