@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { prefetchRoute, Q } from "@/lib/queries";
 import { useUI } from "@/lib/ui-store";
@@ -110,6 +110,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const here = navTo ?? path;
   const active = (href: string) => (href === "/" ? here === "/" : here.startsWith(href) || (href === "/funds" && here.startsWith("/fund")));
+  const firstThree = MOBILE.slice(0, 3).findIndex((m) => active(m.href));
+  const mobileIndex = firstThree === -1 ? 3 : firstThree;
 
   useEffect(() => {
     const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
@@ -183,7 +185,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <main className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-32 md:px-10 md:pt-10 md:pb-16">
         {/* the old screen stays mounted (hidden) so an abandoned navigation returns to it intact */}
-        <div className={pendingSkeleton ? "hidden" : "contents"}>{children}</div>
+        <div key={path} className={pendingSkeleton ? "hidden" : "page-in"}>
+          {children}
+        </div>
         {pendingSkeleton && navTo && <ScreenSkeleton path={navTo} now />}
       </main>
 
@@ -198,11 +202,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface md:hidden" aria-label="Primary">
-        {MOBILE.map((item) => {
-          const isActive = item.href === "/more" ? !MOBILE.slice(0, 3).some((m) => active(m.href)) : active(item.href);
+        {/* one marker that travels to the tab you picked, from the tap itself */}
+        <span aria-hidden className="tab-marker pointer-events-none absolute top-0 left-0 flex w-1/4 justify-center" style={{ "--i": mobileIndex } as CSSProperties}>
+          <span className="h-0.5 w-8 bg-ink" />
+        </span>
+        {MOBILE.map((item, i) => {
+          const isActive = i === mobileIndex;
           return (
-            <Link key={item.href} href={item.href} {...intent(item.href)} aria-current={isActive ? "page" : undefined} className={cx("relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-medium", isActive ? "text-ink" : "text-muted")}>
-              {isActive && <span aria-hidden className="absolute top-0 h-0.5 w-8 bg-ink" />}
+            <Link key={item.href} href={item.href} {...intent(item.href)} aria-current={isActive ? "page" : undefined} className={cx("press relative flex min-h-[60px] flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150", isActive ? "text-ink" : "text-muted")}>
               <Icon name={item.icon} />
               {item.label}
             </Link>
@@ -234,27 +241,45 @@ export function MoreMenu() {
   );
 }
 
+type ToastValue = NonNullable<ReturnType<typeof useUI.getState>["toast"]>;
+
+/** Rises in above the Add button (never over it), and settles away instead of vanishing. */
 function Toast() {
   const toast = useUI((s) => s.toast);
   const clear = useUI((s) => s.clearToast);
+  const [shown, setShown] = useState<{ t: ToastValue; n: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(clear, toast.action ? 6000 : 3500);
+    if (toast) {
+      setShown((s) => ({ t: toast, n: (s?.n ?? 0) + 1 }));
+      setLeaving(false);
+      const t = window.setTimeout(clear, toast.action ? 6000 : 3500);
+      return () => window.clearTimeout(t);
+    }
+    setLeaving(true);
+    const t = window.setTimeout(() => setShown(null), 180);
     return () => window.clearTimeout(t);
   }, [toast, clear]);
-  if (!toast) return null;
+  if (!shown) return null;
+  const { t } = shown;
   return (
-    <div role="status" className="fade-in fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-md items-center gap-3 rounded-[var(--r-md)] bg-ink px-4 py-3 text-[15px] text-surface shadow-lg md:bottom-8">
-      <span className="flex-1">{toast.text}</span>
-      {toast.action && (
+    <div
+      key={shown.n}
+      role="status"
+      data-state={leaving ? "leaving" : "open"}
+      className="toast fixed inset-x-4 bottom-[148px] z-50 mx-auto flex max-w-md items-center gap-3 rounded-[var(--r-md)] bg-ink px-4 py-3 text-[15px] text-surface shadow-[0_12px_28px_-14px_rgb(15_30_36/0.55)] md:bottom-8"
+    >
+      <span className="flex-1">{t.text}</span>
+      {t.action && (
         <button
           className="tap font-medium underline underline-offset-4"
+          disabled={leaving}
           onClick={() => {
-            toast.action?.run();
+            t.action?.run();
             clear();
           }}
         >
-          {toast.action.label}
+          {t.action.label}
         </button>
       )}
     </div>

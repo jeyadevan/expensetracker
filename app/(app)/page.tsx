@@ -90,7 +90,7 @@ function Body({ d, catById }: { d: D; catById: Map<string, Category> }) {
                   <p className="figure num text-[32px]">{formatINR(a.safeToSpendDay)}</p>
                 </>
               )}
-              <Badge tone={pace.tone}>{pace.label}</Badge>
+              <Badge tone={pace.tone} className="self-start md:self-end">{pace.label}</Badge>
             </div>
           )}
         </div>
@@ -220,8 +220,8 @@ function Body({ d, catById }: { d: D; catById: Map<string, Category> }) {
             })}
           </ul>
         )}
-        <Link href={`/expenses?month=${d.month}`} className="mt-2 block text-sm text-accent">
-          All expenses →
+        <Link href={`/expenses?month=${d.month}`} data-go="" className="btn btn--secondary mt-1 !px-0">
+          All expenses
         </Link>
       </Card>
 

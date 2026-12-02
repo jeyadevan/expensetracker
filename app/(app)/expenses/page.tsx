@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { api, type ExpenseFilters } from "@/lib/api/client";
 import { Q } from "@/lib/queries";
 import { useUI } from "@/lib/ui-store";
@@ -24,7 +24,13 @@ function ExpensesInner() {
   const [method, setMethod] = useState("");
   const [status, setStatus] = useState("");
   const [paidBy, setPaidBy] = useState("");
+  const [searchText, setSearchText] = useState("");
   const [search, setSearch] = useState("");
+  // ask the server once typing pauses, not on every letter
+  useEffect(() => {
+    const t = window.setTimeout(() => setSearch(searchText.trim()), 250);
+    return () => window.clearTimeout(t);
+  }, [searchText]);
   const [min, setMin] = useState<number | null>(null);
   const [max, setMax] = useState<number | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -70,7 +76,7 @@ function ExpensesInner() {
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Field label="Search notes">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="e.g. milk" />
+            <Input type="search" value={searchText} onChange={(e) => setSearchText(e.target.value)} placeholder="e.g. milk" />
           </Field>
           <Field label="Category">
             <Select value={category} onChange={(e) => setCategory(e.target.value)}>

@@ -24,6 +24,7 @@ export function GetStarted() {
   const dash = useQuery(Q.dashboard(month, "all"));
   const funds = useQuery(Q.funds());
   const [hidden, setHidden] = useState(true);
+  const [showDone, setShowDone] = useState(false);
   useEffect(() => setHidden(localStorage.getItem(KEY) === "1"), []);
 
   const role = me.data?.user.role;
@@ -83,6 +84,8 @@ export function GetStarted() {
       </div>
       <ol className="divide-y divide-line border-y border-line">
         {steps.map((s, i) => {
+          // finished steps fold away so the next one (and Home's figures) stay near the top
+          if (s.done && !showDone) return null;
           const isNext = s === next;
           const body = (
             <>
@@ -111,7 +114,7 @@ export function GetStarted() {
           );
           const cls = "row-link flex min-h-14 w-full items-center gap-3 px-1 py-2.5 text-left";
           return (
-            <li key={s.id}>
+            <li key={s.id} className={s.done ? "reveal" : undefined}>
               {s.done ? (
                 <div className={cls.replace("row-link ", "")}>{body}</div>
               ) : s.href ? (
@@ -127,7 +130,12 @@ export function GetStarted() {
           );
         })}
       </ol>
-      <p className="mt-3 text-sm text-muted">
+      {done > 0 && (
+        <button className="btn btn--secondary !min-h-11 !px-0 text-sm text-muted" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
+          {showDone ? "Hide finished steps" : `Show ${done} finished ${done === 1 ? "step" : "steps"}`}
+        </button>
+      )}
+      <p className="mt-1 text-sm text-muted">
         Not sure where something is?{" "}
         <Link href="/guide" className="link text-ink">
           Read the guide

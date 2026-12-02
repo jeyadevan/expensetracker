@@ -180,8 +180,8 @@ function Editor({ b, cats }: { b: BudgetView; cats: Category[] }) {
                   {!st && b.suggestions[c.id] !== undefined && <p className="text-xs text-muted">avg {formatINR(b.suggestions[c.id] ?? 0)}/mo</p>}
                 </div>
                 <MoneyInput value={d?.capPaise ?? null} onChange={(v) => setDraft((x) => ({ ...x, [c.id]: { capPaise: v, rollover: x[c.id]?.rollover ?? false } }))} placeholder="no cap" />
-                <label className="col-span-2 flex items-center gap-2 text-xs text-muted sm:col-span-1">
-                  <input type="checkbox" checked={d?.rollover ?? false} onChange={(e) => setDraft((x) => ({ ...x, [c.id]: { capPaise: x[c.id]?.capPaise ?? null, rollover: e.target.checked } }))} />
+                <label className="col-span-2 flex min-h-11 cursor-pointer items-center gap-2 text-xs text-muted sm:col-span-1">
+                  <input className="h-5 w-5" type="checkbox" checked={d?.rollover ?? false} onChange={(e) => setDraft((x) => ({ ...x, [c.id]: { capPaise: x[c.id]?.capPaise ?? null, rollover: e.target.checked } }))} />
                   rollover
                 </label>
               </li>

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { signOut } from "next-auth/react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api } from "@/lib/api/client";
 import { Q } from "@/lib/queries";
 import { useUI } from "@/lib/ui-store";
@@ -155,7 +155,7 @@ function Security() {
         <Field label={me.data?.user.hasPin ? "Change 4-digit PIN" : "Set a 4-digit PIN (asked on resume)"}>
           <Input inputMode="numeric" type="password" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))} />
         </Field>
-        <Button onClick={() => setP.mutate()} disabled={pin.length !== 4}>
+        <Button variant="soft" onClick={() => setP.mutate()} disabled={pin.length !== 4}>
           Save PIN
         </Button>
         {me.data?.user.hasPin && (
@@ -194,13 +194,17 @@ function Categories() {
         {list.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-2 py-2">
             <span className="w-6">{c.icon}</span>
-            <input defaultValue={c.name} className="min-h-10 min-w-0 flex-1 rounded-lg bg-transparent px-2 hover:bg-surface-2" onBlur={(e) => e.target.value !== c.name && e.target.value && rename.mutate({ id: c.id, name: e.target.value })} aria-label={`Rename ${c.name}`} />
+            <input defaultValue={c.name} className="min-h-11 min-w-36 flex-1 rounded-[var(--r-sm)] bg-transparent px-2 hover:bg-surface-2" onBlur={(e) => e.target.value !== c.name && e.target.value && rename.mutate({ id: c.id, name: e.target.value })} aria-label={`Rename ${c.name}`} />
             <Badge>{c.block}</Badge>
             <Badge>{c.kind}</Badge>
             {c.mergedIntoId && <Badge tone="accent">merged → {list.find((x) => x.id === c.mergedIntoId)?.name}</Badge>}
             {c.aliases.length > 0 && <span className="text-xs text-muted">aka {c.aliases.join(", ")}</span>}
             {!c.mergedIntoId && !c.isArchived && (
-              <button className="text-xs text-muted underline" onClick={() => archive.mutate(c.id)}>
+              <button
+                className="inline-flex min-h-11 items-center px-2 text-xs text-muted underline decoration-line-strong underline-offset-4 hover:text-ink"
+                aria-label={`Archive ${c.name}`}
+                onClick={() => confirm(`Archive ${c.name}? It stops appearing when you add an expense. Past expenses keep it.`) && archive.mutate(c.id)}
+              >
                 archive
               </button>
             )}
@@ -220,7 +224,7 @@ function Categories() {
             <option key={k}>{k}</option>
           ))}
         </Select>
-        <Button onClick={() => add.mutate()} disabled={!name}>
+        <Button variant="soft" onClick={() => add.mutate()} disabled={!name}>
           Add
         </Button>
       </div>
@@ -265,16 +269,18 @@ function Payees() {
   const del = useMutation({ mutationFn: api.deletePayee, onSuccess: () => void qc.invalidateQueries({ queryKey: ["payees"] }) });
   return (
     <Card title="Payees">
-      <div className="flex flex-wrap gap-2">
-        {(q.data ?? []).map((p) => (
-          <span key={p.id} className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-1 pr-1 pl-3 text-sm">
-            {p.name} <span className="text-xs text-muted">{p.kind}</span>
-            <button className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-line" aria-label={`Remove ${p.name}`} onClick={() => del.mutate(p.id)}>
-              ×
-            </button>
-          </span>
-        ))}
-      </div>
+      <ListState loading={q.isLoading} empty={(q.data ?? []).length === 0} emptyText="No payees yet. Add the people and institutions you pay regularly.">
+        <div className="flex flex-wrap gap-2">
+          {(q.data ?? []).map((p) => (
+            <span key={p.id} className="inline-flex items-center gap-1 rounded-[var(--r-sm)] bg-surface-2 py-0.5 pr-0.5 pl-3 text-sm">
+              {p.name} <span className="text-xs text-muted">{p.kind}</span>
+              <button className="tap grid place-items-center rounded-[var(--r-sm)] text-muted hover:text-ink" aria-label={`Remove ${p.name}`} onClick={() => confirm(`Remove the payee ${p.name}?`) && del.mutate(p.id)}>
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      </ListState>
       <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="New payee" />
         <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Payee kind">
@@ -282,7 +288,7 @@ function Payees() {
             <option key={k}>{k}</option>
           ))}
         </Select>
-        <Button onClick={() => add.mutate()} disabled={!name}>
+        <Button variant="soft" onClick={() => add.mutate()} disabled={!name}>
           Add
         </Button>
       </div>
@@ -310,6 +316,7 @@ function Recurring() {
   const name = (r: { categoryId: string | null; fundId: string | null }) => (r.fundId ? funds.data?.find((f) => f.id === r.fundId)?.name : cats.data?.find((c) => c.id === r.categoryId)?.name) ?? "—";
   return (
     <Card title="Recurring (EMIs, rent, chits)" action={<Button variant="ghost" onClick={() => run.mutate()}>Post due now</Button>}>
+      <ListState loading={q.isLoading} empty={(q.data ?? []).length === 0} emptyText="No recurring payments yet. Add rent, EMIs, a SIP or a chit below and each posts itself on its day.">
       <ul className="divide-y divide-line text-sm">
         {(q.data ?? []).map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -319,13 +326,14 @@ function Recurring() {
             <span className="flex items-center gap-2">
               <span className="num">{formatINR(r.amountPaise)}</span>
               <span className="text-xs text-muted">{r.endOn && r.endOn < r.nextRunOn ? "ended" : r.endOn ? `ends ${r.endOn}` : `next ${r.nextRunOn}`}</span>
-              <button className="tap text-muted" aria-label={`Delete ${r.label}`} onClick={() => del.mutate(r.id)}>
+              <button className="tap text-muted hover:text-ink" aria-label={`Delete ${r.label}`} onClick={() => confirm(`Stop the recurring payment “${r.label}”? Entries it already posted stay.`) && del.mutate(r.id)}>
                 ×
               </button>
             </span>
           </li>
         ))}
       </ul>
+      </ListState>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_72px_auto]">
         <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label" />
         <MoneyInput value={amount} onChange={setAmount} />
@@ -349,7 +357,7 @@ function Recurring() {
           </optgroup>
         </Select>
         <Input inputMode="numeric" value={day} onChange={(e) => setDay(e.target.value.replace(/\D/g, ""))} aria-label="Day of month" />
-        <Button onClick={() => add.mutate()} disabled={!label || !amount || !target}>
+        <Button variant="soft" onClick={() => add.mutate()} disabled={!label || !amount || !target}>
           Add
         </Button>
       </div>
@@ -373,7 +381,8 @@ function Policies() {
   const has = (k: string) => (q.data ?? []).some((p) => p.kind === k && p.status === "active");
   return (
     <Card title="Insurance policies">
-      {!has("term_life") && <p className="mb-2 rounded-[var(--r-md)] bg-warn-soft p-2 text-sm text-warn">No term life cover recorded — the surplus ladder flags this before any investing.</p>}
+      {q.data && !has("term_life") && <p className="mb-2 rounded-[var(--r-md)] bg-warn-soft p-2 text-sm text-warn">No term life cover recorded — the surplus ladder flags this before any investing.</p>}
+      <ListState loading={q.isLoading} empty={false} emptyText="">
       <ul className="divide-y divide-line text-sm">
         {(q.data ?? []).map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -383,13 +392,14 @@ function Policies() {
             <span className="flex items-center gap-2 text-muted">
               cover {p.coverPaise ? formatINR(p.coverPaise) : "not yet entered"}
               {p.renewalOn ? ` · renews ${p.renewalOn}` : ""}
-              <button className="tap" aria-label="Delete policy" onClick={() => del.mutate(p.id)}>
+              <button className="tap hover:text-ink" aria-label={`Delete ${p.kind.replace("_", " ")} policy`} onClick={() => confirm(`Delete this ${p.kind.replace("_", " ")} policy?`) && del.mutate(p.id)}>
                 ×
               </button>
             </span>
           </li>
         ))}
       </ul>
+      </ListState>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_1fr_1fr_auto_auto]">
         <Select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="Policy kind">
           {["term_life", "health", "personal_accident", "critical_illness", "vehicle", "other"].map((k) => (
@@ -401,10 +411,12 @@ function Policies() {
         <MoneyInput value={cover} onChange={setCover} placeholder="cover" />
         <MoneyInput value={premium} onChange={setPremium} placeholder="premium" />
         <Input type="date" value={renewal} onChange={(e) => setRenewal(e.target.value)} aria-label="Renewal date" />
-        <label className="flex items-center gap-1 text-xs">
-          <input type="checkbox" checked={employer} onChange={(e) => setEmployer(e.target.checked)} /> employer
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-xs">
+          <input className="h-5 w-5" type="checkbox" checked={employer} onChange={(e) => setEmployer(e.target.checked)} /> employer
         </label>
-        <Button onClick={() => add.mutate()}>Add</Button>
+        <Button variant="soft" onClick={() => add.mutate()}>
+          Add
+        </Button>
       </div>
     </Card>
   );
@@ -450,4 +462,17 @@ function Backup() {
       <p className="mt-2 text-xs text-muted">Backups keep integer paise and row ids, so restoring the same file twice changes nothing.</p>
     </Card>
   );
+}
+
+/** A list that is still loading shows its shape; an empty one says so, so neither reads as "nothing here" by mistake. */
+function ListState({ loading, empty, emptyText, children }: { loading: boolean; empty: boolean; emptyText: string; children: ReactNode }) {
+  if (loading)
+    return (
+      <div className="skel-wrap space-y-3 py-2" aria-busy="true" aria-label="Loading">
+        <div className="skel h-5 w-3/4 rounded-[var(--r-sm)]" />
+        <div className="skel h-5 w-1/2 rounded-[var(--r-sm)]" />
+      </div>
+    );
+  if (empty) return <p className="py-2 text-sm text-muted">{emptyText}</p>;
+  return <>{children}</>;
 }

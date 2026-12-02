@@ -55,6 +55,7 @@ export const GUIDE: GuideSection[] = [
       "Added the same amount for the same thing a few minutes ago? Paisa asks whether you meant to add it again.",
       "No internet? The entry is kept on the phone and sent by itself when you are back online.",
       "Pressed Save by mistake? Tap Undo on the Saved screen. To change an older entry, open Expenses and tap it.",
+      "Changed your mind before saving? Tap ×, tap outside the panel, or on a phone pull it down by its top edge. Nothing is saved.",
     ],
   },
   {
@@ -205,6 +206,7 @@ export const GUIDE: GuideSection[] = [
       "Set a 4-digit PIN; Paisa asks for it when you come back to the app after a couple of minutes away.",
       "Recurring: rent, EMIs and chits are added automatically on their day. A rule that points at a fund adds savings, not an expense. “Post due now” adds anything due straight away.",
       "Categories can be renamed, archived (old entries stay), or merged — the old name keeps working in comparisons.",
+      "Archiving a category, stopping a recurring payment, or removing a payee or policy asks first, so a stray tap changes nothing.",
       "Insurance policies feed the Surplus ladder’s first step. Add term life or health cover here when you have it.",
       "Loan balance and rate unlock the loan-versus-saving step on Surplus.",
       "Download a JSON backup now and then. Restoring the same file twice changes nothing.",

@@ -6,7 +6,7 @@
  * Hover / press / focus live in globals.css (ported from the kit's motion.css).
  */
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 import { divFloor, formatINR } from "@/lib/money/paise";
 import type { GuideSectionId } from "@/lib/guide";
 import { Icon } from "./icons";
@@ -101,7 +101,8 @@ export function Bar({ bps, tone, className }: { bps: number | null; tone?: "good
   const color = { good: "bg-good", warn: "bg-warn", bad: "bg-bad", accent: "bg-ink" }[t];
   return (
     <div className={cx("h-1.5 w-full overflow-hidden rounded-[2px] bg-surface-2", className)} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v / 100)}>
-      <div className={cx("h-full rounded-[2px]", color)} style={{ width: `${v / 100}%` }} />
+      {/* scaleX, not width: the fill moves on the compositor and eases between months */}
+      <div className={cx("bar__fill h-full w-full rounded-[2px]", color)} style={{ "--v": v / 10_000 } as CSSProperties} />
     </div>
   );
 }
@@ -115,7 +116,7 @@ export function Ring({ bps, size = 56, stroke = 5, tone = "accent", children }: 
     <div className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--inset)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeDashoffset={c * (1 - v)} strokeLinecap="butt" />
+        <circle className="ring__arc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeDasharray={c} strokeLinecap="butt" style={{ "--off": c * (1 - v), "--c": c } as CSSProperties} />
       </svg>
       <div className="num absolute inset-0 grid place-items-center text-[13px] font-medium">{children}</div>
     </div>
@@ -162,31 +163,142 @@ export function Segmented<T extends string>({ value, onChange, options, classNam
   );
 }
 
+const prefersReducedMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Bottom sheet on a phone, dialog on a wider screen. It rises from the thumb and falls back to
+ * it (the exit plays before unmount, whoever closes it), keeps keyboard focus inside, stops the
+ * page behind from scrolling, and on a phone can be swiped down by its grip to close.
+ */
 export function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    if (!open) return;
+    onCloseRef.current = onClose;
+  });
+  const [phase, setPhase] = useState<"open" | "leaving" | "gone">(open ? "open" : "gone");
+  const phaseRef = useRef(phase);
+  const [dragged, setDragged] = useState(false);
+  const timer = useRef(0);
+  const closeFired = useRef(false);
+  const exitMs = () => (prefersReducedMotion() ? 120 : 180);
+  const go = (p: "open" | "leaving" | "gone") => {
+    phaseRef.current = p;
+    setPhase(p);
+  };
+
+  // open / closed from outside (Done, Save): play the exit, then unmount
+  useEffect(() => {
+    window.clearTimeout(timer.current);
+    if (open) {
+      closeFired.current = false;
+      setDragged(false);
+      go("open");
+      return;
+    }
+    if (phaseRef.current === "gone") return;
+    if (closeFired.current) return go("gone"); // the exit already played before onClose was called
+    go("leaving");
+    timer.current = window.setTimeout(() => go("gone"), exitMs());
+    return () => window.clearTimeout(timer.current);
+  }, [open]);
+
+  // closed from inside (backdrop, ×, Escape, swipe): play the exit, then tell the owner
+  const requestClose = useCallback(() => {
+    if (phaseRef.current !== "open") return;
+    go("leaving");
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => {
+      closeFired.current = true;
+      onCloseRef.current();
+    }, exitMs());
+  }, []);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const live = phase !== "gone";
+  useEffect(() => {
+    if (!live) return;
     const prev = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && requestClose();
     document.addEventListener("keydown", onKey);
+    const html = document.documentElement;
+    const overflow = html.style.overflow;
+    html.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      prev?.focus();
+      html.style.overflow = overflow;
+      prev?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
-  if (!open) return null;
+  }, [live, requestClose]);
+
+  // Tab and Shift+Tab stay inside the sheet
+  const trap = (e: ReactKeyboardEvent) => {
+    if (e.key !== "Tab" || !ref.current) return;
+    const els = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0);
+    const first = els[0];
+    const last = els[els.length - 1];
+    if (!first || !last) return;
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === ref.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  // swipe down by the grip (phone, touch only); a short flick counts as much as a long pull
+  const drag = useRef<{ id: number; y: number; t: number; dy: number } | null>(null);
+  const onGripDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" || (e.target as HTMLElement).closest("button") || !window.matchMedia("(max-width: 639px)").matches) return;
+    drag.current = { id: e.pointerId, y: e.clientY, t: performance.now(), dy: 0 };
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (ref.current) ref.current.style.transition = "none";
+  };
+  const onGripMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d || d.id !== e.pointerId || !ref.current) return;
+    d.dy = Math.max(0, e.clientY - d.y);
+    ref.current.style.transform = `translateY(${d.dy}px)`;
+  };
+  const onGripEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    drag.current = null;
+    const p = ref.current;
+    if (!d || !p) return;
+    const speed = d.dy / Math.max(1, performance.now() - d.t);
+    const still = prefersReducedMotion(); // reduced motion: the finger moves it, nothing slides by itself
+    if (e.type === "pointerup" && (d.dy > 110 || (speed > 0.6 && d.dy > 30))) {
+      if (!still) {
+        p.style.transition = "transform 200ms cubic-bezier(0.4, 0, 1, 1)";
+        p.style.transform = "translateY(100%)";
+        setDragged(true);
+      }
+      requestClose(); // reduced: fades where it was let go
+    } else {
+      p.style.transition = still ? "none" : "transform 260ms cubic-bezier(0.23, 1, 0.32, 1)";
+      p.style.transform = "";
+    }
+  };
+
+  if (!live) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
-      <button aria-label="Close" className="fade-in absolute inset-0 bg-[rgb(15_30_36/0.42)]" onClick={onClose} />
-      <div ref={ref} tabIndex={-1} className="sheet-in safe-bottom relative max-h-[92dvh] w-full overflow-y-auto rounded-t-[var(--r-lg)] border border-line bg-surface p-5 outline-none sm:max-w-lg sm:rounded-[var(--r-lg)]">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-lg font-medium">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="tap -mr-2 grid place-items-center rounded-[var(--r-sm)] text-muted hover:text-ink">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
-              <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-            </svg>
-          </button>
+    <div className="sheet fixed inset-0 z-50 flex items-end justify-center sm:items-center" data-state={phase} data-dragged={dragged ? "" : undefined} role="dialog" aria-modal="true" aria-label={title} onKeyDown={trap}>
+      <button tabIndex={-1} aria-label="Close" className="sheet__backdrop absolute inset-0 bg-[rgb(15_30_36/0.42)]" onClick={requestClose} />
+      <div ref={ref} tabIndex={-1} className="sheet__panel safe-bottom relative max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-[var(--r-lg)] border border-line bg-surface px-5 pb-5 outline-none sm:max-w-lg sm:rounded-[var(--r-lg)] sm:pt-5">
+        <div className="sheet__grip -mx-5 px-5 pt-2 sm:mx-0 sm:px-0 sm:pt-0" onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripEnd} onPointerCancel={onGripEnd}>
+          <span aria-hidden className="mx-auto mb-1 block h-1 w-9 rounded-full bg-line-strong sm:hidden" />
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-medium">{title}</h2>
+            <button onClick={requestClose} aria-label="Close" className="tap -mr-2 grid place-items-center rounded-[var(--r-sm)] text-muted hover:text-ink">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+                <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+              </svg>
+            </button>
+          </div>
         </div>
         {children}
       </div>

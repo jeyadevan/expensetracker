@@ -58,6 +58,7 @@ export function AddExpenseSheet() {
   const dash = useQuery({ queryKey: ["dashboard", monthOf(today), "all"], queryFn: () => api.dashboard(monthOf(today), "all"), enabled: open });
 
   const [step, setStep] = useState<Step>("what");
+  const [back, setBack] = useState(false); // the last step change went backwards
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [when, setWhen] = useState<"today" | "yesterday" | "other">("today");
@@ -80,6 +81,7 @@ export function AddExpenseSheet() {
 
   const reset = (to: Step = "what", pre?: { categoryId?: string; amountPaise?: number }) => {
     setStep(to);
+    setBack(false);
     setCategoryId(pre?.categoryId ?? null);
     setAmount(pre?.amountPaise ? paiseToText(pre.amountPaise) : "");
     setWhen("today");
@@ -156,6 +158,7 @@ export function AddExpenseSheet() {
     if (m === "upi" || m === "cash" || m === "card") setMethod(m);
     setConfirm(null);
     setError(null);
+    setBack(false);
     setStep("amount");
   };
 
@@ -197,6 +200,7 @@ export function AddExpenseSheet() {
         return;
       }
       localStorage.setItem(METHOD_KEY, method);
+      navigator.vibrate?.(12); // a short tick in the hand on phones that have it
       setSaved({ id: r.id, paise, label: cat?.name ?? "", dateLabel: when === "today" ? "today" : when === "yesterday" ? "yesterday" : `on ${formatDay(date)}`, queued: r.status === "queued" });
       setStep("done");
       void qc.invalidateQueries();
@@ -222,7 +226,7 @@ export function AddExpenseSheet() {
   return (
     <Sheet open={open} onClose={close} title="Add expense">
       {step === "what" && (
-        <div key="what" className="step-in">
+        <div key="what" className={back ? "step-back" : "step-in"}>
           {repeats.length > 0 && (
             <section aria-labelledby="add-again-h" className="mb-6">
               <h3 id="add-again-h" className="label mb-2">
@@ -277,7 +281,7 @@ export function AddExpenseSheet() {
 
       {step === "amount" && cat && (
         <div key="amount" className="step-in">
-          <button onClick={() => setStep("what")} className="press -ml-1 mb-2 flex min-h-11 items-center gap-2 rounded-[var(--r-sm)] px-1 text-left" aria-label={`For ${cat.name}. Change`}>
+          <button onClick={() => (setBack(true), setStep("what"))} className="press -ml-1 mb-2 flex min-h-11 items-center gap-2 rounded-[var(--r-sm)] px-1 text-left" aria-label={`For ${cat.name}. Change`}>
             <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="text-muted">
               <path d="M10 3 5 8l5 5" />
             </svg>
@@ -332,7 +336,7 @@ export function AddExpenseSheet() {
               ))}
             </ChoiceRow>
             {when === "other" && (
-              <div className="pl-[88px]">
+              <div className="reveal pl-[88px]">
                 <label className="sr-only" htmlFor="add-date">
                   Date
                 </label>
@@ -366,7 +370,7 @@ export function AddExpenseSheet() {
               <span className="underline decoration-line-strong underline-offset-4">Add a note or more details</span>
             </button>
           ) : (
-            <div className="mt-4 space-y-3 rounded-[var(--r-md)] bg-surface-2 p-3">
+            <div className="reveal mt-4 space-y-3 rounded-[var(--r-md)] bg-surface-2 p-3">
               <label className="flex flex-col gap-1.5">
                 <span className="label">Note</span>
                 <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className="field" placeholder="What was it? e.g. Ration shop" />

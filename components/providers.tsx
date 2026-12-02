@@ -154,6 +154,7 @@ function PinLock({ hasPin }: { hasPin: boolean }) {
   const setLocked = useUI((s) => s.setLocked);
   const [pin, setPin] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [misses, setMisses] = useState(0); // re-keys the dots so each wrong PIN shakes again
   useEffect(() => {
     if (!hasPin) return;
     if (!sessionStorage.getItem("paisa_unlocked")) setLocked(true);
@@ -179,21 +180,26 @@ function PinLock({ hasPin }: { hasPin: boolean }) {
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Wrong PIN");
       setPin("");
+      setMisses((n) => n + 1);
+      navigator.vibrate?.([30, 40, 30]);
     }
   };
   const press = (d: string) => {
     const next = (pin + d).slice(0, 6);
     setPin(next);
+    if (next.length === 1) setErr(null);
     if (next.length >= 4) void submit(next).catch(() => undefined);
   };
   return (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-bg p-6">
       <div className="w-full max-w-xs text-center">
         <p className="text-lg font-semibold">Enter PIN</p>
-        <p className="mt-1 h-5 text-sm text-bad">{err}</p>
-        <div className="my-4 flex justify-center gap-3" aria-label={`${pin.length} digits entered`}>
+        <p className="mt-1 h-5 text-sm text-bad" role="alert">
+          {err}
+        </p>
+        <div key={misses} className={`my-4 flex justify-center gap-3 ${misses ? "shake" : ""}`} aria-label={`${pin.length} digits entered`}>
           {[0, 1, 2, 3].map((k) => (
-            <span key={k} className={`h-3 w-3 rounded-full ${k < pin.length ? "bg-ink" : "bg-line"}`} />
+            <span key={k} data-on={k < pin.length ? "" : undefined} className={`pin-dot h-3 w-3 rounded-full ${k < pin.length ? "bg-ink" : err ? "bg-bad/40" : "bg-line"}`} />
           ))}
         </div>
         <div className="grid grid-cols-3 gap-3">
@@ -202,7 +208,8 @@ function PinLock({ hasPin }: { hasPin: boolean }) {
               key={k || "blank"}
               disabled={!k}
               onClick={() => (k === "⌫" ? setPin(pin.slice(0, -1)) : press(k))}
-              className="tap h-16 rounded-[var(--r-lg)] bg-surface text-xl font-medium disabled:invisible"
+              aria-label={k === "⌫" ? "Delete last digit" : undefined}
+              className="key tap h-16 text-xl font-medium disabled:invisible"
             >
               {k}
             </button>
